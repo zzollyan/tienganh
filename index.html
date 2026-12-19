@@ -1912,10 +1912,13 @@ d1:{n:"Test cuối ngày",d:"Kiểm tra các từ đã học hôm nay để nh�
 d3:{n:"Test 3 ngày",d:"Ôn lại các từ của 3 ngày gần nhất. Cứ 3 ngày có 1 bài.",pool:()=>poolDays(3),max:25,gap:3},
 wk:{n:"Test tuần",d:"Tổng kiểm tra 7 ngày gần nhất. Mỗi tuần 1 bài.",pool:()=>poolDays(7),max:40,gap:7},
 gr:{n:"Test ngữ pháp",d:"Điền vào chỗ trống: thì, điều kiện, bị động, giới từ, mạo từ và cả từ vựng.",pool:()=>[],max:25},
+mc:{n:"Trắc nghiệm",d:"Chỉ chọn đáp án A, B, C, D: từ vựng, ngữ pháp, giới từ, thì và nhiều hơn.",pool:()=>[],max:38},
+fi:{n:"Điền khoảng trống",d:"Chỉ gõ đáp án: điền từ còn thiếu vào câu, điền chữ cái còn thiếu của từ.",pool:()=>[],max:32},
 srs:{n:"Ôn từ đến hạn",d:"Các từ đến lịch ôn theo chu kỳ 1, 3, 7, 14, 30, 60 ngày.",pool:dueIds,max:30}
 };
 const poolOf=t=>TT[t].pool().filter(id=>S.w[id]);
 const status=t=>{
+if(t==="gr"||t==="mc"||t==="fi")return{p:GQ.length+VQ.length,due:false,txt:"Luyện bất cứ lúc nào"};
 const p=poolOf(t).length;
 if(t==="d1"){const done=S.tests.some(x=>x.type==="d1"&&x.date===today());return{p,due:p>0&&!done,txt:done?"Đã làm xong hôm nay":p?"Đến hạn, làm ngay":"Hôm nay chưa học từ nào"}}
 if(t==="srs")return{p,due:p>0,txt:p?p+" từ đến hạn ôn":"Chưa có từ nào đến hạn"};
@@ -1953,7 +1956,7 @@ $("#dock").classList.remove("hide");
 scrollTo({top:0,behavior:"instant"});
 }
 function tickets(){
-return Object.keys(TT).map(t=>{const x=TT[t],s=status(t);return`<div class="tk ${s.due?"due":s.p?"rdy":""}"><div class="mn"><h3>${x.n}</h3><p class="hint">${x.d}</p><b>${s.txt}</b><button class="btn sm ${s.p?"":"gh"}" data-t="${t}" ${s.p?"":"disabled"}>Làm bài</button></div><div class="st">${s.p}<small>${t==="gr"?"câu":"từ"}</small></div></div>`}).join("");
+return Object.keys(TT).map(t=>{const x=TT[t],s=status(t);return`<div class="tk ${s.due?"due":s.p?"rdy":""}"><div class="mn"><h3>${x.n}</h3><p class="hint">${x.d}</p><b>${s.txt}</b><button class="btn sm ${s.p?"":"gh"}" data-t="${t}" ${s.p?"":"disabled"}>Làm bài</button></div><div class="st">${s.p}<small>${/^(gr|mc|fi)$/.test(t)?"câu":"từ"}</small></div></div>`}).join("");
 }
 const wod=()=>{const a=W.filter(w=>w.p>=4.2&&w.w.length<=11&&!w.w.includes(" "));let h=0;for(const c of today())h=(h*31+c.charCodeAt(0))>>>0;return a[h%a.length]};
 V.home=m=>{
@@ -2076,7 +2079,16 @@ const czk=g=>g.t&&Math.random()<.5?6:5;
 const blank=(s,a)=>esc(s).replace("___",`<u id="bl">${a?esc(a):"&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"}</u>`);
 const pat=w=>[...w.w].map((c,i)=>c===" "?"/":(i===0||i===w.w.length-1)?c:"_").join(" ");
 function startTest(type,ids){
-const base=ids||poolOf(type),sp=canSpeak();
+const sp=canSpeak(),base=(type==="mc"||type==="fi"||type==="gr")?[]:(ids||poolOf(type));
+if(type==="mc"||type==="fi"){
+const mc=type==="mc";let ids2=Object.keys(S.w);if(ids2.length<12)ids2=[...ids2,...W.filter(w=>w.p>=4.2&&!S.w[w.id]).slice(0,40).map(w=>w.id)];
+const vk=mc?[0,1]:(sp?[2,3,4]:[2,4]);
+const vl2=shuffle(ids2).slice(0,mc?20:12).map((id,i)=>({w:WM[id],k:vk[i%vk.length]}));
+const ok2=g=>mc||!/^\(/.test(g.a);
+const gq=[...shuffle(GQ.filter(ok2)).slice(0,mc?12:14),...shuffle(VQ.filter(ok2)).slice(0,6)].map(g=>({g,k:mc?5:6}));
+Q={type,list:shuffle([...vl2,...gq]),i:0,score:0,res:{}};
+if(location.hash==="#test")render();else location.hash="test";
+return}
 if(!base.length&&type!=="gr"){toast("Chưa có từ để kiểm tra");return}
 const vl=type==="gr"?[]:shuffle(base).slice(0,TT[type]?TT[type].max:30).map((id,i)=>{let k=i%5;if(k===3&&!sp)k=4;return{w:WM[id],k}});
 let ex=[];
@@ -2103,7 +2115,7 @@ if(q.k===2)h+=`<div class="qw">${esc(w.vn)}</div><p class="hint" style="text-ali
 if(q.k===3)h+=`<div class="row" style="justify-content:center;margin:34px 0 10px"><button class="sbtn" data-sp="${esc(w.w)}" style="width:84px;height:84px" aria-label="Nghe phát âm">${ic("speak",36)}</button></div><p class="hint" style="text-align:center;margin-bottom:16px">Nghe và gõ lại từ bạn vừa nghe</p>`+typed;
 if(q.k===4)h+=`<div class="qw">${esc(w.vn)}</div><div class="pat">${esc(pat(w))}</div><p class="hint" style="text-align:center;margin-bottom:16px">Điền các chữ cái còn thiếu để hoàn thành từ</p>`+typed;
 if(q.k===5)h+=`<div class="row" style="justify-content:center"><span class="bd b1">${esc(g.tag)}</span></div><div class="cz">${blank(g.s)}</div><p class="hint" style="text-align:center">Chọn đáp án điền vào chỗ trống</p>`+ol2(shuffle([g.a,...g.o]));
-if(q.k===6)h+=`<div class="row" style="justify-content:center"><span class="bd b1">${esc(g.tag)}</span></div><div class="cz">${blank(g.s)}</div><p class="hint" style="text-align:center;margin-bottom:16px">Gõ từ hoặc cụm từ điền vào chỗ trống, chia đúng dạng</p>`+typed;
+if(q.k===6)h+=`<div class="row" style="justify-content:center"><span class="bd b1">${esc(g.tag)}</span></div><div class="cz">${blank(g.s)}</div><p class="hint" style="text-align:center;margin-bottom:6px">Gõ từ hoặc cụm từ điền vào chỗ trống, chia đúng dạng</p><p class="hint" style="text-align:center;margin-bottom:16px">Gợi ý: bắt đầu bằng "${esc(g.a[0])}", ${g.a.length} ký tự</p>`+typed;
 h+=`<div id="fb"></div></div>`;
 m.innerHTML=h;
 $("#qx").onclick=()=>{Q=null;render()};
@@ -2315,7 +2327,7 @@ if(!c)return;
 const d=c.dataset,u=SU();
 if(d.un!==undefined){UU={u:+d.un,mode:"list",hide:UU.hide,q:[],t:null,rv:null};rr(1)}
 else if(d.ub!==undefined){UU.u=null;UU.t=null;UU.rv=null;rr(1)}
-else if(d.um!==undefined){UU.mode=d.um;if(d.um==="test")uStart(uEn());else{if(d.um==="card")UU.q=uEn().filter(x=>!uKn(x)).map(x=>x.key);rr()}}
+else if(d.um!==undefined){UU.mode=d.um;if(d.um==="mc"||d.um==="fi")uStart(uEn(),30,d.um);else{if(d.um==="card")UU.q=uEn().filter(x=>!uKn(x)).map(x=>x.key);rr()}}
 else if(d.uh!==undefined){UU.hide=!UU.hide;rr()}
 else if(d.ua!==undefined){uEn().forEach(x=>{if(d.ua==="1")u.k[x.key]=1;else delete u.k[x.key]});save();rr()}
 else if(d.uk!==undefined){if(u.k[d.uk])delete u.k[d.uk];else u.k[d.uk]=1;save();rr()}
@@ -2332,7 +2344,7 @@ function uDetail(m){
 if(UU.t){uQ(m);return}
 const n=UU.u,ents=uEn(),kn=ents.filter(uKn).length,un=UNITS.find(x=>x.n===n);
 m.innerHTML=`<div class="row" style="justify-content:space-between"><button class="btn sm gh" data-ub>Tất cả unit</button><span class="bd">${kn}/${ents.length} đã thuộc</span></div><h1 style="margin-top:18px">${UU.rv?"Ôn lại từ chưa thuộc":"Unit "+n+": "+esc(un.t)}</h1><div class="bar" style="margin-bottom:18px"><i class="${kn?"":"z"}" style="width:${ents.length?kn/ents.length*100:0}%"></i></div>
-<div class="fl">${[["list","Danh sách"],["card","Thẻ nhớ"],["test","Kiểm tra"]].map(x=>`<button class="pill ${UU.mode===x[0]?"on":""}" data-um="${x[0]}">${x[1]}</button>`).join("")}</div><div id="ub"></div>`;
+<div class="fl">${[["list","Danh sách"],["card","Thẻ nhớ"],["mc","Trắc nghiệm"],["fi","Điền từ"]].map(x=>`<button class="pill ${UU.mode===x[0]?"on":""}" data-um="${x[0]}">${x[1]}</button>`).join("")}</div><div id="ub"></div>`;
 $("#ub").innerHTML=UU.mode==="card"?uCard(ents):uList(ents);
 bindU(m);
 const c=$("#fc");if(c&&UU.q.length)speak(uAll().find(x=>x.key===UU.q[0]).w);
@@ -2342,14 +2354,16 @@ return`<div class="row" style="margin:6px 0 16px"><button class="btn sm gh" data
 }
 function uCard(ents){
 const q=UU.q.filter(k=>ents.some(x=>x.key===k));
-if(!q.length)return`<div class="empty"><div class="mm">${mas("happy")}</div><h3>Đã hết thẻ cần học</h3><p class="hint" style="margin:6px 0 18px">Làm bài kiểm tra để chốt lại nhé.</p><button class="btn" data-um="test">Làm kiểm tra</button></div>`;
+if(!q.length)return`<div class="empty"><div class="mm">${mas("happy")}</div><h3>Đã hết thẻ cần học</h3><p class="hint" style="margin:6px 0 18px">Làm bài kiểm tra để chốt lại nhé.</p><button class="btn" data-um="mc">Làm trắc nghiệm</button></div>`;
 const e=ents.find(x=>x.key===q[0]),L=e.w.length>14;
 return`<div class="row" style="justify-content:space-between"><h3>Còn ${q.length} thẻ</h3></div><div class="scene"><div class="fc" id="fc" data-flip><div class="face"><span class="bd">${esc(e.pos||"từ")}</span><div class="w" style="font-size:${L?"clamp(30px,7vw,46px)":"clamp(46px,11vw,84px)"}">${esc(e.w)}</div><button class="sbtn" data-sp="${esc(e.w)}" aria-label="Nghe phát âm">${ic("speak",22)}</button><span class="hint">Chạm vào thẻ để xem nghĩa</span></div><div class="face back"><div class="m" style="font-size:clamp(22px,4.6vw,34px)">${esc(e.vn)}</div></div></div></div><div class="acts"><button class="btn ko" data-ukn>Chưa nhớ</button><button class="btn ok" data-uko>Đã nhớ</button></div>`;
 }
-function uStart(pool,lim){
-const un=pool.filter(e=>!uKn(e)),p=un.length?un:pool;
+function uStart(pool,lim,mode){
+const ty=e=>e.w.length<=16&&!/[?!'.\/]/.test(e.w);
+const un=pool.filter(e=>!uKn(e));let p=un.length?un:pool;
+if(mode==="fi"){p=p.filter(ty);if(!p.length)p=pool.filter(ty)}
 if(!p.length){toast("Chưa có từ để kiểm tra");return}
-const list=shuffle(p).slice(0,lim||30).map((e,i)=>({e,k:i%3===2&&e.w.length<=16&&!/[?!'.\/]/.test(e.w)?2:i%2}));
+const list=shuffle(p).slice(0,lim||30).map((e,i)=>({e,k:mode==="fi"?2:mode==="mc"?i%2:i%3===2&&ty(e)?2:i%2}));
 UU.t={list,i:0,score:0,res:{},fin:0};
 V.units($("#main"));scrollTo(0,0);
 }
